@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>西舞鶴サウンドマップ - Nishi-Maizuru Sound Map</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Fonts: Serif + Monospace -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Adobe Fonts (TA重ね丸ゴ) -->
+    <script>
+      (function(d) {
+        var config = {
+          kitId: 'qyt0lax',
+          scriptTimeout: 3000,
+          async: true
+        },
+        h=d.documentElement,t=setTimeout(function(){h.className=h.className.replace(/\bwf-loading\b/g,"")+" wf-inactive";},config.scriptTimeout),tk=d.createElement("script"),f=false,s=d.getElementsByTagName("script")[0],a;h.className+=" wf-loading";tk.src='https://use.typekit.net/'+config.kitId+'.js';tk.async=true;tk.onload=tk.onreadystatechange=function(){a=this.readyState;if(f||a&&a!="complete"&&a!="loaded")return;f=true;clearTimeout(t);try{Typekit.load(config)}catch(e){}};s.parentNode.insertBefore(tk,s)
+      })(document);
+    </script>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+    <!-- 背景コード装飾 -->
+    <div class="code-background" aria-hidden="true">
+        <div class="code-column code-column-1">
+            <pre><code>// sound_map.move
+module soundmap::location {
+    struct Spot has key {
+        id: u64,
+        name: String,
+        coordinates: vector<u64>,
+        season: u8,
+        time: u8,
+    }
+
+    public fun play_sound(
+        spot: &Spot,
+        season: u8,
+        time: u8
+    ): Audio {
+        let audio = get_audio(
+            spot.id,
+            season,
+            time
+        );
+        emit_sound(audio)
+    }
+}</code></pre>
+        </div>
+        <div class="code-column code-column-2">
+            <pre><code>// maizuru.config
+{
+  "center": [35.4725, 135.325],
+  "zoom": 14,
+  "spots": [
+    {
+      "id": "asashiro",
+      "type": "shrine",
+      "name": "朝代神社",
+      "lat": 35.444059,
+      "lng": 135.324540
+    },
+    {
+      "id": "keirinji",
+      "type": "temple",
+      "name": "桂林寺",
+      "lat": 35.446888,
+      "lng": 135.322934
+    }
+  ]
+}</code></pre>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <!-- ヘッダー -->
+        <header class="header">
+            <p class="header-label">Nishi-Maizuru Sound Map</p>
+            <h1 class="title" data-scramble>西舞鶴サウンドマップ</h1>
+            <div class="header-line"></div>
+        </header>
+
+        <!-- フィルターパネル -->
+        <div class="filter-panel">
+            <div class="filter-group">
+                <label class="filter-label">Season</label>
+                <div class="filter-buttons season-buttons">
+                    <button class="filter-btn active" data-season="spring">春</button>
+                    <button class="filter-btn" data-season="summer">夏</button>
+                    <button class="filter-btn" data-season="autumn">秋</button>
+                    <button class="filter-btn" data-season="winter">冬</button>
+                </div>
+            </div>
+            <div class="filter-divider"></div>
+            <div class="filter-group">
+                <label class="filter-label">Time</label>
+                <div class="filter-buttons time-buttons">
+                    <button class="filter-btn active" data-time="morning">朝</button>
+                    <button class="filter-btn" data-time="noon">昼</button>
+                    <button class="filter-btn" data-time="evening">晩</button>
+                </div>
+            </div>
+            <div class="filter-code">
+                <span class="code-comment">// current: </span>
+                <span class="code-value" id="filterCode">spring.morning</span>
+            </div>
+        </div>
+
+        <!-- マップエリア -->
+        <div class="map-container">
+            <div id="map"></div>
+
+            <!-- ズームコントロール（カスタム） -->
+            <div class="zoom-controls">
+                <button class="zoom-btn" id="zoomIn">+</button>
+                <button class="zoom-btn" id="zoomOut">−</button>
+                <button class="zoom-btn reset" id="zoomReset">⌂</button>
+            </div>
+
+            <!-- 凡例 -->
+            <div class="legend">
+                <div class="legend-title">// types</div>
+                <div class="legend-item">
+                    <span class="legend-dot shrine"></span>
+                    <span>shrine</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-dot temple"></span>
+                    <span>temple</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-dot port"></span>
+                    <span>port</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-dot railway"></span>
+                    <span>railway</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- オーディオプレイヤーパネル -->
+        <div class="audio-panel hidden" id="audioPanel">
+            <div class="audio-panel-header">
+                <div class="spot-info">
+                    <h2 class="spot-name" id="spotName">スポット名</h2>
+                    <p class="spot-meta" id="spotMeta">春 / 朝</p>
+                </div>
+                <button class="close-btn" id="closePanel">✕</button>
+            </div>
+            <div class="audio-visualizer">
+                <canvas id="visualizer"></canvas>
+            </div>
+            <div class="audio-controls">
+                <button class="play-btn" id="playBtn">
+                    <span class="play-icon">▶</span>
+                </button>
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress" id="progress"></div>
+                    </div>
+                    <div class="time-display">
+                        <span id="currentTime">0:00</span>
+                        <span id="duration">0:00</span>
+                    </div>
+                </div>
+                <div class="volume-control">
+                    <span class="volume-icon">🔊</span>
+                    <input type="range" id="volumeSlider" min="0" max="100" value="80">
+                </div>
+            </div>
+            <div class="audio-description" id="audioDescription">
+                この場所の音の説明がここに表示されます。
+            </div>
+        </div>
+
+        <!-- フッター -->
+        <footer class="footer">
+            <div class="footer-content">
+                <span class="footer-text">© 2026 Nishi-Maizuru Sound Map</span>
+                <span class="footer-divider">|</span>
+                <span class="footer-code">v1.0.0</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
